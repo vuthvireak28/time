@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Juker J Live Timer Persistent Editable</title>
+  <style>
+    :root{
+      --purple2:#c084fc;
+      --white:#ffffff;
+      --shadow: 0 0 12px rgba(192,132,252,.45), 0 0 28px rgba(139,92,246,.25);
+    }
+    *{box-sizing:border-box}
+    html,body{
+      margin:0; width:100%; height:100%;
+      background:transparent; overflow:hidden;
+      font-family:"Segoe UI", Arial, sans-serif;
+    }
+    .wrap{
+      width:100%; height:100%;
+      display:flex; align-items:center; justify-content:center;
+      padding:12px 20px;
+    }
+    .timer-box{
+      display:inline-flex; align-items:center; gap:14px;
+      padding:12px 22px; border-radius:18px;
+      background:rgba(20,20,30,.18);
+      border:1px solid rgba(255,255,255,.12);
+      backdrop-filter: blur(6px);
+      box-shadow: var(--shadow);
+    }
+    .dot{
+      width:14px; height:14px; border-radius:50%;
+      background:#ff2d55; box-shadow:0 0 14px rgba(255,45,85,.8);
+      animation:pulse 1.2s infinite; flex:0 0 auto;
+    }
+    .label{
+      font-size:24px; font-weight:800; letter-spacing:1px;
+      text-transform:uppercase; color:var(--purple2);
+      text-shadow: var(--shadow); white-space:nowrap;
+    }
+    .time{
+      font-size:48px; font-weight:900; line-height:1;
+      color:var(--white); letter-spacing:2px;
+      text-shadow: var(--shadow);
+      font-variant-numeric: tabular-nums; white-space:nowrap;
+    }
+    @keyframes pulse{
+      0%{transform:scale(1);opacity:1}
+      50%{transform:scale(0.75);opacity:.55}
+      100%{transform:scale(1);opacity:1}
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="timer-box">
+    <div class="dot"></div>
+    <div class="label">LIVE FOR</div>
+    <div class="time" id="timer">00:00:00</div>
+  </div>
+</div>
+
+<script>
+/*
+EDIT THESE IF YOU WANT
+- START_FROM: timer start value when you first run it or after reset
+- STORAGE_KEY: only change if you want a completely separate saved timer
+*/
+const START_FROM = "00:00:00";
+const STORAGE_KEY = "jukerj_live_timer_editable_v1";
+
+function parseTimeToSeconds(str){
+  const parts = str.split(':').map(n => parseInt(n,10) || 0);
+  const [h,m,s] = [parts[0]||0, parts[1]||0, parts[2]||0];
+  return h*3600 + m*60 + s;
+}
+function formatTime(totalSeconds){
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  return [h,m,s].map(v => String(v).padStart(2,'0')).join(':');
+}
+
+const params = new URLSearchParams(window.location.search);
+/*
+URL controls you can use in OBS Browser Source URL:
+
+?set=01:30:00     -> set timer to 01:30:00 and save it
+?reset=1          -> reset to START_FROM and save it
+?pause=1          -> pause timer
+?resume=1         -> resume timer
+*/
+const setTime = params.get("set");
+const doReset = params.get("reset") === "1";
+const doPause = params.get("pause") === "1";
+const doResume = params.get("resume") === "1";
+
+let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+
+function saveState(obj){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+  state = obj;
+}
+function makeStateFromElapsed(elapsedSeconds, paused=false){
+  return {
+    baseElapsed: elapsedSeconds,
+    startedAt: Date.now(),
+    paused: paused
+  };
+}
+
+if (!state) {
+  saveState(makeStateFromElapsed(parseTimeToSeconds(START_FROM), false));
+}
+if (doReset) {
+  saveState(makeStateFromElapsed(parseTimeToSeconds(START_FROM), false));
+}
+if (setTime) {
+  saveState(makeStateFromElapsed(parseTimeToSeconds(setTime), false));
+}
+if (doPause && !state.paused) {
+  const currentElapsed = state.baseElapsed + Math.floor((Date.now() - state.startedAt)/1000);
+  saveState({
+    baseElapsed: currentElapsed,
+    startedAt: Date.now(),
+    paused: true
+  });
+}
+if (doResume && state.paused) {
+  saveState({
+    baseElapsed: state.baseElapsed,
+    startedAt: Date.now(),
+    paused: false
+  });
+}
+
+function getElapsed(){
+  const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || state;
+  if (s.paused) return s.baseElapsed;
+  return s.baseElapsed + Math.floor((Date.now() - s.startedAt)/1000);
+}
+
+function updateTimer(){
+  document.getElementById('timer').textContent = formatTime(Math.max(0, getElapsed()));
+}
+updateTimer();
+setInterval(updateTimer, 1000);
+</script>
+</body>
+</html>
