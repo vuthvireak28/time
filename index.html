@@ -1,80 +1,181 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Juker J Live Timer Persistent Editable</title>
-  <style>
-    :root{
-      --purple2:#c084fc;
-      --white:#ffffff;
-      --shadow: 0 0 12px rgba(192,132,252,.45), 0 0 28px rgba(139,92,246,.25);
-    }
-    *{box-sizing:border-box}
-    html,body{
-      margin:0; width:100%; height:100%;
-      background:transparent; overflow:hidden;
-      font-family:"Segoe UI", Arial, sans-serif;
-    }
-    .wrap{
-      width:100%; height:100%;
-      display:flex; align-items:center; justify-content:center;
-      padding:12px 20px;
-    }
-    .timer-box{
-      display:inline-flex; align-items:center; gap:14px;
-      padding:12px 22px; border-radius:18px;
-      background:rgba(20,20,30,.18);
-      border:1px solid rgba(255,255,255,.12);
-      backdrop-filter: blur(6px);
-      box-shadow: var(--shadow);
-    }
-    .dot{
-      width:14px; height:14px; border-radius:50%;
-      background:#ff2d55; box-shadow:0 0 14px rgba(255,45,85,.8);
-      animation:pulse 1.2s infinite; flex:0 0 auto;
-    }
-    .label{
-      font-size:24px; font-weight:800; letter-spacing:1px;
-      text-transform:uppercase; color:var(--purple2);
-      text-shadow: var(--shadow); white-space:nowrap;
-    }
-    .time{
-      font-size:48px; font-weight:900; line-height:1;
-      color:var(--white); letter-spacing:2px;
-      text-shadow: var(--shadow);
-      font-variant-numeric: tabular-nums; white-space:nowrap;
-    }
-    @keyframes pulse{
-      0%{transform:scale(1);opacity:1}
-      50%{transform:scale(0.75);opacity:.55}
-      100%{transform:scale(1);opacity:1}
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Juker J Live Timer</title>
+<style>
+  :root{
+    --purple1:#8b5cf6;
+    --purple2:#c084fc;
+    --white:#ffffff;
+    --shadow: 0 0 12px rgba(192,132,252,.45), 0 0 28px rgba(139,92,246,.25);
+  }
+  *{box-sizing:border-box}
+  html,body{
+    margin:0; width:100%; height:100%;
+    background:transparent; overflow:hidden;
+    font-family:"Segoe UI", Arial, sans-serif;
+  }
+  .wrap{
+    width:100%; height:100%;
+    display:flex; align-items:center; justify-content:center;
+    padding:12px 20px;
+    position:relative;
+  }
+  .timer-box{
+    display:inline-flex; align-items:center; gap:14px;
+    padding:12px 22px; border-radius:18px;
+    background:rgba(20,20,30,.18);
+    border:1px solid rgba(255,255,255,.12);
+    backdrop-filter: blur(6px);
+    box-shadow: var(--shadow);
+    user-select:none;
+  }
+  .dot{
+    width:14px; height:14px; border-radius:50%;
+    background:#ff2d55; box-shadow:0 0 14px rgba(255,45,85,.8);
+    animation:pulse 1.2s infinite; flex:0 0 auto;
+  }
+  .dot.paused{ background:#888; box-shadow:0 0 8px rgba(136,136,136,.6); animation:none; }
+  .label{
+    font-size:24px; font-weight:800; letter-spacing:1px;
+    text-transform:uppercase; color:var(--purple2);
+    text-shadow: var(--shadow); white-space:nowrap;
+  }
+  .time{
+    font-size:48px; font-weight:900; line-height:1;
+    color:var(--white); letter-spacing:2px;
+    text-shadow: var(--shadow);
+    font-variant-numeric: tabular-nums; white-space:nowrap;
+  }
+  @keyframes pulse{
+    0%{transform:scale(1);opacity:1}
+    50%{transform:scale(0.75);opacity:.55}
+    100%{transform:scale(1);opacity:1}
+  }
+
+  /* ---- Editor panel: hidden unless toggled with the "E" key ---- */
+  .editor{
+    position:fixed; top:16px; right:16px;
+    width:260px;
+    background:rgba(15,15,20,.92);
+    border:1px solid rgba(255,255,255,.15);
+    border-radius:14px;
+    padding:16px;
+    font-size:13px;
+    color:#eee;
+    box-shadow:0 8px 30px rgba(0,0,0,.5);
+    opacity:0; pointer-events:none; transform:translateY(-8px);
+    transition:opacity .15s ease, transform .15s ease;
+    z-index:9999;
+  }
+  .editor.show{ opacity:1; pointer-events:auto; transform:translateY(0); }
+  .editor h3{ margin:0 0 10px; font-size:14px; color:var(--purple2); }
+  .editor label{ display:block; margin:10px 0 4px; color:#bbb; }
+  .editor input[type=text]{
+    width:100%; padding:6px 8px; border-radius:6px; border:1px solid #444;
+    background:#1c1c24; color:#fff; font-size:13px;
+  }
+  .hms{ display:flex; gap:6px; }
+  .hms input{
+    width:100%; padding:6px; border-radius:6px; border:1px solid #444;
+    background:#1c1c24; color:#fff; text-align:center; font-size:13px;
+  }
+  .row{ display:flex; gap:8px; margin-top:12px; }
+  .editor button{
+    flex:1; padding:8px 6px; border-radius:8px; border:none;
+    background:var(--purple1); color:#fff; font-weight:700; cursor:pointer;
+    font-size:12px;
+  }
+  .editor button.secondary{ background:#3a3a44; }
+  .editor button:hover{ filter:brightness(1.15); }
+  .hint{ margin-top:12px; color:#777; font-size:11px; line-height:1.4; }
+</style>
 </head>
 <body>
 <div class="wrap">
   <div class="timer-box">
-    <div class="dot"></div>
-    <div class="label">LIVE FOR</div>
+    <div class="dot" id="dot"></div>
+    <div class="label" id="label">LIVE FOR</div>
     <div class="time" id="timer">00:00:00</div>
+  </div>
+
+  <!-- Hidden editor panel: press "E" to toggle (use OBS "Interact" mode) -->
+  <div class="editor" id="editor">
+    <h3>Timer Controls</h3>
+
+    <label>Label text</label>
+    <input type="text" id="labelInput" maxlength="30" />
+
+    <label>Set time (H / M / S)</label>
+    <div class="hms">
+      <input type="number" id="hIn" min="0" max="999" value="0" />
+      <input type="number" id="mIn" min="0" max="59" value="0" />
+      <input type="number" id="sIn" min="0" max="59" value="0" />
+    </div>
+
+    <div class="row">
+      <button id="setBtn">Set time</button>
+      <button id="applyLabelBtn" class="secondary">Set label</button>
+    </div>
+    <div class="row">
+      <button id="toggleBtn">Pause</button>
+      <button id="resetBtn" class="secondary">Reset to 0</button>
+    </div>
+
+    <div class="hint">
+      Press <b>E</b> to hide/show this panel. Changes save automatically and
+      persist across page reloads / OBS restarts.
+    </div>
   </div>
 </div>
 
 <script>
 /*
-EDIT THESE IF YOU WANT
-- START_FROM: timer start value when you first run it or after reset
-- STORAGE_KEY: only change if you want a completely separate saved timer
+  ================================================
+  JUKER J — PERSISTENT, EDITABLE LIVE TIMER
+  ================================================
+  - Time keeps counting even if OBS reloads the
+    browser source, since it's calculated from a
+    real saved timestamp, not just a counter.
+  - Right-click the source in OBS > Interact, then
+    press "E" to open the small control panel and
+    edit the time, label, or pause/resume.
+  - Everything is saved to this browser's local
+    storage, so it survives refresh/restart.
+  ================================================
 */
-const START_FROM = "00:00:00";
-const STORAGE_KEY = "jukerj_live_timer_editable_v1";
 
-function parseTimeToSeconds(str){
-  const parts = str.split(':').map(n => parseInt(n,10) || 0);
-  const [h,m,s] = [parts[0]||0, parts[1]||0, parts[2]||0];
-  return h*3600 + m*60 + s;
+const STORAGE_KEY = 'jukerLiveTimerState_v1';
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return {
+    accumulated: 0,        // seconds banked while paused
+    running: true,         // is it currently counting
+    lastStart: Date.now(), // ms timestamp of the last "start"
+    label: 'LIVE FOR'
+  };
 }
+
+function saveState(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+let state = loadState();
+
+function getElapsedSeconds(){
+  let secs = state.accumulated;
+  if(state.running){
+    secs += (Date.now() - state.lastStart) / 1000;
+  }
+  return Math.max(0, Math.floor(secs));
+}
+
 function formatTime(totalSeconds){
   const h = Math.floor(totalSeconds / 3600);
   const m = Math.floor((totalSeconds % 3600) / 60);
@@ -82,70 +183,82 @@ function formatTime(totalSeconds){
   return [h,m,s].map(v => String(v).padStart(2,'0')).join(':');
 }
 
-const params = new URLSearchParams(window.location.search);
-/*
-URL controls you can use in OBS Browser Source URL:
+const timerEl = document.getElementById('timer');
+const dotEl = document.getElementById('dot');
+const labelEl = document.getElementById('label');
 
-?set=01:30:00     -> set timer to 01:30:00 and save it
-?reset=1          -> reset to START_FROM and save it
-?pause=1          -> pause timer
-?resume=1         -> resume timer
-*/
-const setTime = params.get("set");
-const doReset = params.get("reset") === "1";
-const doPause = params.get("pause") === "1";
-const doResume = params.get("resume") === "1";
-
-let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-
-function saveState(obj){
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
-  state = obj;
-}
-function makeStateFromElapsed(elapsedSeconds, paused=false){
-  return {
-    baseElapsed: elapsedSeconds,
-    startedAt: Date.now(),
-    paused: paused
-  };
+function render(){
+  timerEl.textContent = formatTime(getElapsedSeconds());
+  dotEl.classList.toggle('paused', !state.running);
+  labelEl.textContent = state.label || 'LIVE FOR';
 }
 
-if (!state) {
-  saveState(makeStateFromElapsed(parseTimeToSeconds(START_FROM), false));
-}
-if (doReset) {
-  saveState(makeStateFromElapsed(parseTimeToSeconds(START_FROM), false));
-}
-if (setTime) {
-  saveState(makeStateFromElapsed(parseTimeToSeconds(setTime), false));
-}
-if (doPause && !state.paused) {
-  const currentElapsed = state.baseElapsed + Math.floor((Date.now() - state.startedAt)/1000);
-  saveState({
-    baseElapsed: currentElapsed,
-    startedAt: Date.now(),
-    paused: true
-  });
-}
-if (doResume && state.paused) {
-  saveState({
-    baseElapsed: state.baseElapsed,
-    startedAt: Date.now(),
-    paused: false
-  });
+setInterval(render, 250);
+render();
+
+/* ---------------- Editor panel ---------------- */
+const editor = document.getElementById('editor');
+const hIn = document.getElementById('hIn');
+const mIn = document.getElementById('mIn');
+const sIn = document.getElementById('sIn');
+const labelInput = document.getElementById('labelInput');
+const toggleBtn = document.getElementById('toggleBtn');
+
+function syncEditorFields(){
+  const secs = getElapsedSeconds();
+  hIn.value = Math.floor(secs / 3600);
+  mIn.value = Math.floor((secs % 3600) / 60);
+  sIn.value = secs % 60;
+  labelInput.value = state.label || 'LIVE FOR';
+  toggleBtn.textContent = state.running ? 'Pause' : 'Resume';
 }
 
-function getElapsed(){
-  const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || state;
-  if (s.paused) return s.baseElapsed;
-  return s.baseElapsed + Math.floor((Date.now() - s.startedAt)/1000);
-}
+document.addEventListener('keydown', (e) => {
+  if(e.key.toLowerCase() === 'e'){
+    editor.classList.toggle('show');
+    if(editor.classList.contains('show')) syncEditorFields();
+  }
+});
 
-function updateTimer(){
-  document.getElementById('timer').textContent = formatTime(Math.max(0, getElapsed()));
-}
-updateTimer();
-setInterval(updateTimer, 1000);
+document.getElementById('setBtn').addEventListener('click', () => {
+  const h = parseInt(hIn.value,10) || 0;
+  const m = parseInt(mIn.value,10) || 0;
+  const s = parseInt(sIn.value,10) || 0;
+  const totalSeconds = h*3600 + m*60 + s;
+  state.accumulated = totalSeconds;
+  state.lastStart = Date.now();
+  saveState();
+  render();
+});
+
+document.getElementById('applyLabelBtn').addEventListener('click', () => {
+  state.label = labelInput.value.trim() || 'LIVE FOR';
+  saveState();
+  render();
+});
+
+toggleBtn.addEventListener('click', () => {
+  if(state.running){
+    // pause: bank the elapsed time
+    state.accumulated = getElapsedSeconds();
+    state.running = false;
+  } else {
+    // resume: restart the clock from now
+    state.lastStart = Date.now();
+    state.running = true;
+  }
+  saveState();
+  syncEditorFields();
+  render();
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  state.accumulated = 0;
+  state.lastStart = Date.now();
+  saveState();
+  syncEditorFields();
+  render();
+});
 </script>
 </body>
 </html>
