@@ -91,6 +91,18 @@
   .editor button.secondary{ background:#3a3a44; }
   .editor button:hover{ filter:brightness(1.15); }
   .hint{ margin-top:12px; color:#777; font-size:11px; line-height:1.4; }
+
+  .gear-btn{
+    position:fixed; top:12px; right:12px;
+    width:30px; height:30px; border-radius:50%;
+    background:rgba(20,20,30,.5);
+    border:1px solid rgba(255,255,255,.2);
+    color:#fff; font-size:15px;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; z-index:10000;
+    user-select:none;
+  }
+  .gear-btn:hover{ background:rgba(139,92,246,.6); }
 </style>
 </head>
 <body>
@@ -101,7 +113,10 @@
     <div class="time" id="timer">00:00:00</div>
   </div>
 
-  <!-- Hidden editor panel: press "E" to toggle (use OBS "Interact" mode) -->
+  <!-- Click this button to open/close the controls (works everywhere, incl. OBS Interact) -->
+  <div class="gear-btn" id="gearBtn" title="Edit timer">⚙</div>
+
+  <!-- Hidden editor panel: click the gear (or press "E") to toggle -->
   <div class="editor" id="editor">
     <h3>Timer Controls</h3>
 
@@ -125,8 +140,8 @@
     </div>
 
     <div class="hint">
-      Press <b>E</b> to hide/show this panel. Changes save automatically and
-      persist across page reloads / OBS restarts.
+      Click the ⚙ button (or press <b>E</b>) to hide/show this panel.
+      Changes save automatically and persist across page reloads / OBS restarts.
     </div>
   </div>
 </div>
@@ -149,11 +164,28 @@
 
 const STORAGE_KEY = 'jukerLiveTimerState_v1';
 
+// Some hosts (sandboxed iframes, certain OBS Browser Source builds, some
+// Vercel preview embeds) block localStorage entirely and *throw* just by
+// touching it. Detect that once up front so nothing else can crash.
+let storageAvailable = true;
+try{
+  const testKey = '__juker_test__';
+  localStorage.setItem(testKey, '1');
+  localStorage.removeItem(testKey);
+}catch(e){
+  storageAvailable = false;
+  console.warn('localStorage unavailable, falling back to in-memory timer (state will not survive a reload):', e);
+}
+
 function loadState(){
-  try{
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if(raw) return JSON.parse(raw);
-  }catch(e){}
+  if(storageAvailable){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw) return JSON.parse(raw);
+    }catch(e){
+      console.warn('Could not read saved timer state:', e);
+    }
+  }
   return {
     accumulated: 0,        // seconds banked while paused
     running: true,         // is it currently counting
@@ -163,7 +195,12 @@ function loadState(){
 }
 
 function saveState(){
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  if(!storageAvailable) return;
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }catch(e){
+    console.warn('Could not save timer state:', e);
+  }
 }
 
 let state = loadState();
@@ -213,10 +250,16 @@ function syncEditorFields(){
   toggleBtn.textContent = state.running ? 'Pause' : 'Resume';
 }
 
+function toggleEditor(){
+  editor.classList.toggle('show');
+  if(editor.classList.contains('show')) syncEditorFields();
+}
+
+document.getElementById('gearBtn').addEventListener('click', toggleEditor);
+
 document.addEventListener('keydown', (e) => {
   if(e.key.toLowerCase() === 'e'){
-    editor.classList.toggle('show');
-    if(editor.classList.contains('show')) syncEditorFields();
+    toggleEditor();
   }
 });
 
